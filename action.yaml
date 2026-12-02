@@ -51,6 +51,10 @@ inputs:
   useAndroid:
     description: "Use android cache?"
     required: false
+  githubToken:
+    description: "GitHub token for Composer to read private packages (optional). When empty, Composer uses whatever auth the project provides."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -248,6 +252,15 @@ runs:
         if [ -n "${{ inputs.hostname }}" ]; then
           ssh-keyscan -T 5 "${{ inputs.hostname }}" >> ~/.ssh/known_hosts 2>/dev/null || echo "Warning: ssh-keyscan failed for ${{ inputs.hostname }}"
         fi
+
+    # The token goes through an env var, never into the command text. The global Composer config lives in
+    # the job container's home, so it is gone when the job ends.
+    - name: Configure Composer GitHub token
+      if: inputs.githubToken != ''
+      shell: bash
+      env:
+        COMPOSER_GITHUB_TOKEN: ${{ inputs.githubToken }}
+      run: composer config --global github-oauth.github.com "$COMPOSER_GITHUB_TOKEN"
 
     - name: Download Deployer binary
       if: inputs.deployerVersion != ''
